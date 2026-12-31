@@ -110,10 +110,12 @@ final class FloatingComposer extends TavernPageChannel {
         // The dialog has its own palette and includes the toolbars. Hand off
         // the whole surface, not just the transparent EditText inside it.
         card.getLocationOnScreen(from);
+        float[] radii = background.getCornerRadii();
+        float radius = radii != null && radii.length > 0 ? radii[0] : background.getCornerRadius();
         return origin.put("surface", background.getColor().getDefaultColor() & 0xffffff)
                 .put("card", new JSONObject().put("left", from[0] - to[0]).put("top", from[1] - to[1])
                         .put("width", card.getWidth()).put("height", card.getHeight())
-                        .put("radius", background.getCornerRadius()));
+                        .put("radius", radius));
     }
 
     // Carry only the visible run offsets and baselines. The result already
@@ -219,6 +221,10 @@ final class FloatingComposer extends TavernPageChannel {
 
     private int dp(int value) {
         return Math.round(value * activity.getResources().getDisplayMetrics().density);
+    }
+
+    private float dpf(float value) {
+        return value * activity.getResources().getDisplayMetrics().density;
     }
 
     private static GradientDrawable rounded(int color, int radius) {
@@ -364,12 +370,12 @@ final class FloatingComposer extends TavernPageChannel {
     }
 
     private TextView symbolKey(String label, String description, int ink, boolean dark, Runnable action) {
-        int idleFill = dark ? 0x14ffffff : 0x0a0f172a;
-        int pressedFill = dark ? 0x28ffffff : 0x1a0f172a;
+        int idleFill = dark ? 0xff262932 : 0xfff3f4f6;
+        int pressedFill = dark ? 0xff343844 : 0xffe5e7eb;
         TextView key = new TextView(activity);
         key.setText(label);
         key.setTextSize(13f);
-        key.setTextColor(withAlpha(ink, 0xd8));
+        key.setTextColor(withAlpha(ink, 0xde));
         key.setGravity(Gravity.CENTER);
         key.setSingleLine(true);
         key.setIncludeFontPadding(false);
@@ -380,7 +386,7 @@ final class FloatingComposer extends TavernPageChannel {
         key.setMinimumHeight(0);
         key.setClickable(true);
         key.setFocusable(false);
-        attachPressFeedback(key, pressedFill, idleFill, 9, 0.95f);
+        attachPressFeedback(key, pressedFill, idleFill, 8, 0.96f);
         if (description != null) key.setContentDescription(description);
         key.setOnClickListener(v -> action.run());
         return key;
@@ -388,10 +394,79 @@ final class FloatingComposer extends TavernPageChannel {
 
     private void addSymbolKeys(LinearLayout symbols, TextView[] keys) {
         for (int i = 0; i < keys.length; i++) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(30), 1f);
-            if (i > 0) lp.setMarginStart(dp(5));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(32), 1f);
+            if (i > 0) lp.setMarginStart(dp(6));
             symbols.addView(keys[i], lp);
         }
+    }
+
+    private View vectorIconButton(String kind, String description, int color, int pressedBg, int idleBg, Runnable action) {
+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setStrokeWidth(Math.max(2f, dp(1) * 1.55f));
+        final int[] tint = {color};
+        View v = new View(activity) {
+            @Override protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                paint.setColor(tint[0]);
+                float cx = getWidth() / 2f;
+                float cy = getHeight() / 2f;
+                float r = dp(6);
+                if ("expand".equals(kind)) {
+                    // Diagonal outward arrows (top-right & bottom-left)
+                    canvas.drawLine(cx - r, cy + r, cx + r, cy - r, paint);
+                    canvas.drawLine(cx + r * 0.25f, cy - r, cx + r, cy - r, paint);
+                    canvas.drawLine(cx + r, cy - r, cx + r, cy - r * 0.25f, paint);
+                    canvas.drawLine(cx - r, cy + r * 0.25f, cx - r, cy + r, paint);
+                    canvas.drawLine(cx - r, cy + r, cx - r * 0.25f, cy + r, paint);
+                } else if ("undo".equals(kind)) {
+                    // Clean curved undo arrow
+                    android.graphics.Path path = new android.graphics.Path();
+                    path.moveTo(cx - dpf(5f), cy - dpf(1f));
+                    path.lineTo(cx + dpf(1.5f), cy - dpf(1f));
+                    path.quadTo(cx + dpf(6f), cy - dpf(1f), cx + dpf(6f), cy + dpf(3f));
+                    path.quadTo(cx + dpf(6f), cy + dpf(6f), cx + dpf(1f), cy + dpf(6f));
+                    path.lineTo(cx - dpf(2f), cy + dpf(6f));
+                    canvas.drawPath(path, paint);
+                    canvas.drawLine(cx - dpf(2f), cy - dpf(4f), cx - dpf(5.5f), cy - dpf(1f), paint);
+                    canvas.drawLine(cx - dpf(2f), cy + dpf(2f), cx - dpf(5.5f), cy - dpf(1f), paint);
+                } else if ("symbols".equals(kind)) {
+                    // Clean hash / quick-keys icon
+                    canvas.drawLine(cx - dpf(5f), cy - dpf(2.2f), cx + dpf(5f), cy - dpf(2.2f), paint);
+                    canvas.drawLine(cx - dpf(5f), cy + dpf(2.2f), cx + dpf(5f), cy + dpf(2.2f), paint);
+                    canvas.drawLine(cx - dpf(2f), cy - dpf(5.5f), cx - dpf(3f), cy + dpf(5.5f), paint);
+                    canvas.drawLine(cx + dpf(3f), cy - dpf(5.5f), cx + dpf(2f), cy + dpf(5.5f), paint);
+                }
+            }
+        };
+        v.setTag(android.R.id.icon, tint);
+        v.setContentDescription(description);
+        v.setClickable(true);
+        v.setFocusable(false);
+        attachPressFeedback(v, pressedBg, idleBg, 10, 0.94f);
+        v.setOnClickListener(view -> action.run());
+        return v;
+    }
+
+    private TextView toolPill(String label, String description, int ink, boolean dark, Runnable action) {
+        int idleFill = dark ? 0xff262932 : 0xfff3f4f6;
+        int pressedFill = dark ? 0xff343844 : 0xffe5e7eb;
+        TextView btn = new TextView(activity);
+        btn.setText(label);
+        btn.setTextSize(13f);
+        btn.setTextColor(withAlpha(ink, 0xcc));
+        btn.setGravity(Gravity.CENTER);
+        btn.setSingleLine(true);
+        btn.setIncludeFontPadding(false);
+        btn.setPadding(dp(12), 0, dp(12), 0);
+        btn.setClickable(true);
+        btn.setFocusable(false);
+        attachPressFeedback(btn, pressedFill, idleFill, 16, 0.96f);
+        if (description != null) btn.setContentDescription(description);
+        btn.setOnClickListener(v -> action.run());
+        return btn;
     }
 
     private TextView button(String label, String description, int color, float size, Runnable action) {
@@ -1297,18 +1372,20 @@ final class FloatingComposer extends TavernPageChannel {
         row.setClickable(true);
         row.setClipChildren(false);
         row.setClipToPadding(false);
-        row.setPadding(dp(6), dp(4), dp(6), dp(4));
+        row.setPadding(0, 0, 0, 0);
         backdrop.addView(row, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM));
 
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClickable(true);
         card.setClipChildren(false);
-        card.setPadding(dp(14), dp(10), dp(10), dp(8));
-        GradientDrawable bg = rounded(surface, dp(24));
-        bg.setStroke(Math.max(1, dp(1) / 2), border);
+        card.setPadding(dp(16), dp(12), dp(16), dp(10));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(surface);
+        float topR = dp(20);
+        bg.setCornerRadii(new float[]{topR, topR, topR, topR, 0f, 0f, 0f, 0f});
         card.setBackground(bg);
-        card.setElevation(dp(10));
+        card.setElevation(dp(12));
         row.addView(card, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
         EditText field = new EditText(activity);
@@ -1316,15 +1393,15 @@ final class FloatingComposer extends TavernPageChannel {
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         field.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_ENTER_ACTION);
         field.setTextColor(ink);
-        field.setHintTextColor(withAlpha(ink, 0x66));
+        field.setHintTextColor(withAlpha(ink, 0x60));
         field.setHint(event.optString("hint", "下一步行动"));
         field.setTextSize(16);
         field.setLineSpacing(dp(3), 1f);
-        field.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        field.setGravity(Gravity.START | Gravity.TOP);
         field.setBackground(null);
-        field.setMinHeight(dp(40));
-        field.setMaxHeight(dp(136));
-        field.setPadding(dp(2), dp(4), dp(4), dp(8));
+        field.setMinHeight(dp(44));
+        field.setMaxHeight(dp(140));
+        field.setPadding(0, dp(4), dp(8), dp(8));
         field.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         field.setVerticalScrollBarEnabled(true);
         field.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
@@ -1369,10 +1446,14 @@ final class FloatingComposer extends TavernPageChannel {
         panelScroll.addView(panelList, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         panelWrap.addView(panelScroll, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
+        LinearLayout fieldRow = new LinearLayout(activity);
+        fieldRow.setOrientation(LinearLayout.HORIZONTAL);
+        fieldRow.setGravity(Gravity.TOP);
+
         LinearLayout symbols = new LinearLayout(activity);
         symbols.setOrientation(LinearLayout.HORIZONTAL);
         symbols.setGravity(Gravity.CENTER_VERTICAL);
-        symbols.setPadding(0, dp(4), 0, dp(6));
+        symbols.setPadding(0, dp(4), 0, dp(8));
 
         LinearLayout tools = new LinearLayout(activity);
         tools.setOrientation(LinearLayout.HORIZONTAL);
@@ -1383,8 +1464,23 @@ final class FloatingComposer extends TavernPageChannel {
         QuickPanel quickPanel = new QuickPanel(field, layout, panelWrap, panelTitle, panelScroll, panelList, ink, accent);
         panelClose.setOnClickListener(v -> quickPanel.hide());
 
+        int iconIdleBg = Color.TRANSPARENT;
+        int iconPressedBg = dark ? 0x1effffff : 0x120f172a;
+        View expand = vectorIconButton("expand", "展开编辑", dim, iconPressedBg, iconIdleBg, () -> {});
+        expand.setOnClickListener(v -> {
+            layout.expanded = !layout.expanded;
+            layout.apply();
+            int[] t = (int[]) expand.getTag(android.R.id.icon);
+            if (t != null) t[0] = layout.expanded ? ink : dim;
+            expand.invalidate();
+        });
+        fieldRow.addView(field, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams expandLp = new LinearLayout.LayoutParams(dp(32), dp(32));
+        expandLp.topMargin = dp(2);
+        fieldRow.addView(expand, expandLp);
+
         card.addView(panelWrap, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-        card.addView(field, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        card.addView(fieldRow, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         card.addView(symbols, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         card.addView(tools, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
@@ -1432,45 +1528,51 @@ final class FloatingComposer extends TavernPageChannel {
         send.setFocusable(false);
 
         TextView quote = symbolKey("「」", "对话引号", ink, dark, () -> insertPair(field, "「", "」"));
-        TextView action = symbolKey("* *", "动作描写", ink, dark, () -> insertPair(field, "*", "*"));
+        TextView action = symbolKey("动作", "动作描写", ink, dark, () -> insertPair(field, "*", "*"));
         TextView bracket = symbolKey("（）", "括号", ink, dark, () -> insertPair(field, "（", "）"));
-        TextView ellipsis = symbolKey("……", "省略号", ink, dark, () -> insertQuickText(field, "……", false));
-        TextView list = symbolKey("•", "列表项", ink, dark, () -> insertListMarker(field));
+        TextView ellipsis = symbolKey("···", "省略号", ink, dark, () -> insertQuickText(field, "……", false));
+        TextView list = symbolKey("—", "列表项", ink, dark, () -> insertListMarker(field));
         TextView person = symbolKey("@", "插入人物", ink, dark, () -> quickPanel.toggle("人物", "插入人物", characters));
-        TextView expand = symbolKey("⤢", "展开编辑", ink, dark, () -> {});
-        expand.setOnClickListener(v -> {
-            layout.expanded = !layout.expanded;
-            layout.apply();
-            expand.setTextColor(layout.expanded ? accent : withAlpha(ink, 0xd8));
-        });
-        addSymbolKeys(symbols, new TextView[]{quote, action, bracket, ellipsis, list, person, expand});
+        addSymbolKeys(symbols, new TextView[]{quote, action, bracket, ellipsis, list, person});
 
-        TextView swap = button("{}", "快捷符号", ink, 13.5f, () -> {});
+        int toolIconIdle = dark ? 0xff262932 : 0xfff3f4f6;
+        int toolIconPressed = dark ? 0xff343844 : 0xffe5e7eb;
+        View swap = vectorIconButton("symbols", "快捷符号", ink, toolIconPressed, toolIconIdle, () -> {});
         swap.setOnClickListener(v -> {
             boolean nextVisible = symbols.getVisibility() != View.VISIBLE;
             symbols.setVisibility(nextVisible ? View.VISIBLE : View.GONE);
-            swap.setTextColor(nextVisible ? ink : dim);
+            int[] t = (int[]) swap.getTag(android.R.id.icon);
+            if (t != null) t[0] = nextVisible ? ink : dim;
+            swap.invalidate();
             layout.apply();
         });
-        TextView inspiration = button("灵感", "灵感", dim, 13.5f,
+        TextView inspiration = toolPill("灵感", "灵感", ink, dark,
                 () -> quickPanel.toggle("灵感", "接着写", suggestions));
-        TextView phraseButton = button("常用语", "常用语", dim, 13.5f,
+        TextView phraseButton = toolPill("常用语", "常用语", ink, dark,
                 () -> quickPanel.toggle("常用语", "常用语", phrases));
-        TextView undo = button("↶", "撤销（长按重做）", dim, 16, history::undo);
+        View undo = vectorIconButton("undo", "撤销（长按重做）", dim, iconPressedBg, iconIdleBg, history::undo);
         undo.setLongClickable(true);
         undo.setOnLongClickListener(v -> {
             history.redo();
             return true;
         });
-        addToolButton(tools, swap);
-        addToolButton(tools, inspiration);
-        addToolButton(tools, phraseButton);
-        addToolButton(tools, undo);
+
+        LinearLayout.LayoutParams swapLp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        tools.addView(swap, swapLp);
+        LinearLayout.LayoutParams pillLp1 = new LinearLayout.LayoutParams(WRAP_CONTENT, dp(34));
+        pillLp1.setMarginStart(dp(8));
+        tools.addView(inspiration, pillLp1);
+        LinearLayout.LayoutParams pillLp2 = new LinearLayout.LayoutParams(WRAP_CONTENT, dp(34));
+        pillLp2.setMarginStart(dp(8));
+        tools.addView(phraseButton, pillLp2);
+        LinearLayout.LayoutParams undoLp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        undoLp.setMarginStart(dp(4));
+        tools.addView(undo, undoLp);
         View spacer = new View(activity);
         tools.addView(spacer, new LinearLayout.LayoutParams(0, dp(1), 1f));
-        // 44×44 touch target; the painted arrow circle is 36dp matching DSH composer primary.
-        attachPressFeedback(send, Color.TRANSPARENT, Color.TRANSPARENT, 22, 0.94f);
-        tools.addView(send, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        // 38×38 container with crisp 36dp circle aligned cleanly to the right edge.
+        attachPressFeedback(send, Color.TRANSPARENT, Color.TRANSPARENT, 19, 0.94f);
+        tools.addView(send, new LinearLayout.LayoutParams(dp(38), dp(38)));
 
         field.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -1568,7 +1670,7 @@ final class FloatingComposer extends TavernPageChannel {
                 if (!blendText && exiting[0] && dialog == panel) {
                     Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
                             | WindowInsets.Type.ime());
-                    backdrop.setPadding(safe.left + dp(9), safe.top + dp(6), safe.right + dp(9), safe.bottom + dp(8));
+                    backdrop.setPadding(safe.left, safe.top, safe.right, safe.bottom);
                 }
                 return insets;
             }
@@ -1593,10 +1695,10 @@ final class FloatingComposer extends TavernPageChannel {
                 Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
                         | WindowInsets.Type.ime());
                 int free = activity.getWindowManager().getCurrentWindowMetrics().getBounds().height()
-                        - safe.top - safe.bottom - dp(32);
+                        - safe.top - safe.bottom - dp(24);
                 layout.available = Math.max(0, free);
                 layout.apply();
-                view.setPadding(safe.left + dp(9), safe.top + dp(6), safe.right + dp(9), safe.bottom + dp(8));
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
                 return insets;
             }
         });
