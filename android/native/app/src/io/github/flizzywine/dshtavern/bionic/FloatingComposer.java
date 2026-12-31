@@ -400,48 +400,60 @@ final class FloatingComposer extends TavernPageChannel {
         }
     }
 
-    private View vectorIconButton(String kind, String description, int color, int pressedBg, int idleBg, Runnable action) {
+    private final class VectorIconView extends View {
+        final String kind;
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeJoin(Paint.Join.ROUND);
-        paint.setStrokeWidth(Math.max(2f, dp(1) * 1.55f));
-        final int[] tint = {color};
-        View v = new View(activity) {
-            @Override protected void onDraw(Canvas canvas) {
-                super.onDraw(canvas);
-                paint.setColor(tint[0]);
-                float cx = getWidth() / 2f;
-                float cy = getHeight() / 2f;
-                float r = dp(6);
-                if ("expand".equals(kind)) {
-                    // Diagonal outward arrows (top-right & bottom-left)
-                    canvas.drawLine(cx - r, cy + r, cx + r, cy - r, paint);
-                    canvas.drawLine(cx + r * 0.25f, cy - r, cx + r, cy - r, paint);
-                    canvas.drawLine(cx + r, cy - r, cx + r, cy - r * 0.25f, paint);
-                    canvas.drawLine(cx - r, cy + r * 0.25f, cx - r, cy + r, paint);
-                    canvas.drawLine(cx - r, cy + r, cx - r * 0.25f, cy + r, paint);
-                } else if ("undo".equals(kind)) {
-                    // Clean curved undo arrow
-                    android.graphics.Path path = new android.graphics.Path();
-                    path.moveTo(cx - dpf(5f), cy - dpf(1f));
-                    path.lineTo(cx + dpf(1.5f), cy - dpf(1f));
-                    path.quadTo(cx + dpf(6f), cy - dpf(1f), cx + dpf(6f), cy + dpf(3f));
-                    path.quadTo(cx + dpf(6f), cy + dpf(6f), cx + dpf(1f), cy + dpf(6f));
-                    path.lineTo(cx - dpf(2f), cy + dpf(6f));
-                    canvas.drawPath(path, paint);
-                    canvas.drawLine(cx - dpf(2f), cy - dpf(4f), cx - dpf(5.5f), cy - dpf(1f), paint);
-                    canvas.drawLine(cx - dpf(2f), cy + dpf(2f), cx - dpf(5.5f), cy - dpf(1f), paint);
-                } else if ("symbols".equals(kind)) {
-                    // Clean hash / quick-keys icon
-                    canvas.drawLine(cx - dpf(5f), cy - dpf(2.2f), cx + dpf(5f), cy - dpf(2.2f), paint);
-                    canvas.drawLine(cx - dpf(5f), cy + dpf(2.2f), cx + dpf(5f), cy + dpf(2.2f), paint);
-                    canvas.drawLine(cx - dpf(2f), cy - dpf(5.5f), cx - dpf(3f), cy + dpf(5.5f), paint);
-                    canvas.drawLine(cx + dpf(3f), cy - dpf(5.5f), cx + dpf(2f), cy + dpf(5.5f), paint);
-                }
+        int iconColor;
+
+        VectorIconView(String kind, int color) {
+            super(activity);
+            this.kind = kind;
+            this.iconColor = color;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(Math.max(2f, dpf(1.55f)));
+        }
+
+        void setIconColor(int color) {
+            if (iconColor == color) return;
+            iconColor = color;
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            paint.setColor(iconColor);
+            float cx = getWidth() / 2f;
+            float cy = getHeight() / 2f;
+            float r = dpf(6f);
+            if ("expand".equals(kind)) {
+                canvas.drawLine(cx - r, cy + r, cx + r, cy - r, paint);
+                canvas.drawLine(cx + r * 0.25f, cy - r, cx + r, cy - r, paint);
+                canvas.drawLine(cx + r, cy - r, cx + r, cy - r * 0.25f, paint);
+                canvas.drawLine(cx - r, cy + r * 0.25f, cx - r, cy + r, paint);
+                canvas.drawLine(cx - r, cy + r, cx - r * 0.25f, cy + r, paint);
+            } else if ("undo".equals(kind)) {
+                android.graphics.Path path = new android.graphics.Path();
+                path.moveTo(cx - dpf(5f), cy - dpf(1f));
+                path.lineTo(cx + dpf(1.5f), cy - dpf(1f));
+                path.quadTo(cx + dpf(6f), cy - dpf(1f), cx + dpf(6f), cy + dpf(3f));
+                path.quadTo(cx + dpf(6f), cy + dpf(6f), cx + dpf(1f), cy + dpf(6f));
+                path.lineTo(cx - dpf(2f), cy + dpf(6f));
+                canvas.drawPath(path, paint);
+                canvas.drawLine(cx - dpf(2f), cy - dpf(4f), cx - dpf(5.5f), cy - dpf(1f), paint);
+                canvas.drawLine(cx - dpf(2f), cy + dpf(2f), cx - dpf(5.5f), cy - dpf(1f), paint);
+            } else if ("symbols".equals(kind)) {
+                canvas.drawLine(cx - dpf(5f), cy - dpf(2.2f), cx + dpf(5f), cy - dpf(2.2f), paint);
+                canvas.drawLine(cx - dpf(5f), cy + dpf(2.2f), cx + dpf(5f), cy + dpf(2.2f), paint);
+                canvas.drawLine(cx - dpf(2f), cy - dpf(5.5f), cx - dpf(3f), cy + dpf(5.5f), paint);
+                canvas.drawLine(cx + dpf(3f), cy - dpf(5.5f), cx + dpf(2f), cy + dpf(5.5f), paint);
             }
-        };
-        v.setTag(android.R.id.icon, tint);
+        }
+    }
+
+    private VectorIconView vectorIconButton(String kind, String description, int color, int pressedBg, int idleBg, Runnable action) {
+        VectorIconView v = new VectorIconView(kind, color);
         v.setContentDescription(description);
         v.setClickable(true);
         v.setFocusable(false);
@@ -1466,13 +1478,11 @@ final class FloatingComposer extends TavernPageChannel {
 
         int iconIdleBg = Color.TRANSPARENT;
         int iconPressedBg = dark ? 0x1effffff : 0x120f172a;
-        View expand = vectorIconButton("expand", "展开编辑", dim, iconPressedBg, iconIdleBg, () -> {});
+        VectorIconView expand = vectorIconButton("expand", "展开编辑", dim, iconPressedBg, iconIdleBg, () -> {});
         expand.setOnClickListener(v -> {
             layout.expanded = !layout.expanded;
             layout.apply();
-            int[] t = (int[]) expand.getTag(android.R.id.icon);
-            if (t != null) t[0] = layout.expanded ? ink : dim;
-            expand.invalidate();
+            expand.setIconColor(layout.expanded ? ink : dim);
         });
         fieldRow.addView(field, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
         LinearLayout.LayoutParams expandLp = new LinearLayout.LayoutParams(dp(32), dp(32));
@@ -1537,13 +1547,11 @@ final class FloatingComposer extends TavernPageChannel {
 
         int toolIconIdle = dark ? 0xff262932 : 0xfff3f4f6;
         int toolIconPressed = dark ? 0xff343844 : 0xffe5e7eb;
-        View swap = vectorIconButton("symbols", "快捷符号", ink, toolIconPressed, toolIconIdle, () -> {});
+        VectorIconView swap = vectorIconButton("symbols", "快捷符号", ink, toolIconPressed, toolIconIdle, () -> {});
         swap.setOnClickListener(v -> {
             boolean nextVisible = symbols.getVisibility() != View.VISIBLE;
             symbols.setVisibility(nextVisible ? View.VISIBLE : View.GONE);
-            int[] t = (int[]) swap.getTag(android.R.id.icon);
-            if (t != null) t[0] = nextVisible ? ink : dim;
-            swap.invalidate();
+            swap.setIconColor(nextVisible ? ink : dim);
             layout.apply();
         });
         TextView inspiration = toolPill("灵感", "灵感", ink, dark,
